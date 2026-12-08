@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Speaking Buddy</title>
+<meta name="claude:search" content="휴대폰에서 쓰는 영어 말하기 연습 화면으로, 영상통화처럼 상대방 얼굴이 화면 가득 나온다. 사용자가 영어로 말하는 동안 상대가 고개를 끄덕이며 듣고, 다 말했다는 버튼을 누르면 Oh really?, Interesting 같은 짧은 추임새로 반응한다. 어두운 영상통화 화면 모양이다.">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0d0f12">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 조용하고 친근한 영상통화. 화면은 상대방 얼굴만.
+   IDEA: 휴대폰 영상통화 수신 화면 (이름, 통화 시간, 아래 버튼).
+   PICTURE: 화면을 가득 채운 상대방 (지금은 임시 그림, 나중에 영상).
+   COLOUR and TYPE: 밤처럼 어두운 화면, 초록 통화 버튼, 빨간 종료. Figtree.
+   LAYOUT: 위 이름/시간, 가운데 얼굴, 아래 큰 버튼 하나. */
+:root{color-scheme:dark;--bg:#0d0f12;--ink:#f3f4f6;--dim:#a3a8b3;--go:#1fbf6b;--end:#e5484d}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none}
+#stage{position:fixed;inset:0;overflow:hidden;background:radial-gradient(120% 80% at 50% 30%,#2a2f38 0%,#121419 70%)}
+#stage video,#stage svg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#vReact{opacity:0;transition:opacity .25s}
+#vReact.on{opacity:1}
+.hidden{display:none!important}
+.shade{position:absolute;left:0;right:0;pointer-events:none}
+.shade.top{top:0;height:150px;background:linear-gradient(#000a,#0000)}
+.shade.bot{bottom:0;height:260px;background:linear-gradient(#0000,#000c)}
+header{position:fixed;top:0;left:0;right:0;padding:calc(env(safe-area-inset-top) + 18px) 20px 0;text-align:center;z-index:2}
+header b{display:block;font-size:22px;font-weight:700}
+header span{font-size:14px;color:var(--dim);font-variant-numeric:tabular-nums}
+#cap{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 190px);transform:translate(-50%,8px);background:#000b;padding:8px 16px;border-radius:12px;font-size:20px;font-weight:700;opacity:0;transition:.2s;white-space:nowrap;z-index:2}
+#cap.on{opacity:1;transform:translate(-50%,0)}
+footer{position:fixed;left:0;right:0;bottom:0;padding:0 20px calc(env(safe-area-inset-bottom) + 28px);display:flex;flex-direction:column;align-items:center;gap:16px;z-index:2}
+#hint{font-size:14px;color:var(--dim);min-height:21px;text-align:center}
+.row{display:flex;gap:18px;align-items:center;width:100%;max-width:420px}
+button{font:inherit;border:0;cursor:pointer;color:#fff}
+button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+#done{flex:1;height:68px;border-radius:34px;background:var(--go);font-size:19px;font-weight:800;transition:transform .1s,opacity .2s}
+#done:active{transform:scale(.97)}
+#done:disabled{opacity:.45}
+#end{width:68px;height:68px;border-radius:50%;background:var(--end);flex:none;display:grid;place-items:center}
+#end svg{width:30px;height:30px}
+#intro{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;background:#0d0f12e6;backdrop-filter:blur(6px)}
+#intro h1{margin:0;font-size:32px;line-height:1.1;font-weight:800}
+#intro p{margin:0;color:var(--dim);max-width:30ch}
+#start{margin-top:18px;height:68px;padding:0 40px;border-radius:34px;background:var(--go);font-size:19px;font-weight:800;display:flex;align-items:center;gap:10px}
+#start svg{width:24px;height:24px}
+#intro small{color:var(--dim);font-size:13px}
+/* 임시 얼굴 그림 움직임 */
+#head{transform-origin:200px 520px;transform-box:view-box}
+body.listen #head{animation:nod 3.2s ease-in-out infinite}
+@keyframes nod{0%,30%,100%{transform:rotate(0)}40%{transform:rotate(-1deg) translateY(10px)}50%{transform:rotate(0) translateY(0)}60%{transform:translateY(8px)}70%{transform:translateY(0)}}
+.lid{transform-box:fill-box;transform-origin:center;animation:blink 4.6s infinite}
+@keyframes blink{0%,95%,100%{transform:scaleY(0)}97%{transform:scaleY(1)}}
+#mouth{transition:d .1s}
+body.talk #mouthOpen{opacity:1;animation:talk .22s ease-in-out infinite alternate}
+#mouthOpen{opacity:0;transform-box:fill-box;transform-origin:center}
+@keyframes talk{from{transform:scaleY(.3)}to{transform:scaleY(1)}}
+@media(prefers-reduced-motion:reduce){body.listen #head,.lid,body.talk #mouthOpen{animation:none}}
+</style>
+</head>
+<body>
+<div id="stage">
+  <video id="vListen" muted loop playsinline preload="auto" class="hidden"></video>
+  <video id="vReact" playsinline preload="auto" class="hidden"></video>
+  <svg id="face" viewBox="0 0 400 760" preserveAspectRatio="xMidYMid slice" aria-label="임시 상대방 그림">
+    <defs>
+      <radialGradient id="skin" cx="45%" cy="40%" r="70%"><stop offset="0" stop-color="#f1c9a5"/><stop offset="1" stop-color="#c98f6a"/></radialGradient>
+      <linearGradient id="hair" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b2a22"/><stop offset="1" stop-color="#1e1512"/></linearGradient>
+      <linearGradient id="top" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3d6fa8"/><stop offset="1" stop-color="#22436b"/></linearGradient>
+    </defs>
+    <rect width="400" height="760" fill="#30343c"/>
+    <rect x="250" y="60" width="120" height="180" rx="6" fill="#3a3f48"/><rect x="262" y="72" width="96" height="156" fill="#4a5361"/>
+    <path d="M40 760 C50 600 110 560 200 555 C290 560 350 600 360 760Z" fill="url(#top)"/>
+    <rect x="172" y="470" width="56" height="95" rx="24" fill="#c98f6a"/>
+    <g id="head">
+      <path d="M95 300 C90 170 150 120 205 120 C270 120 318 175 310 300 C318 380 300 470 290 520 L110 520 C100 470 88 380 95 300Z" fill="url(#hair)"/>
+      <ellipse cx="200" cy="330" rx="88" ry="112" fill="url(#skin)"/>
+      <ellipse cx="114" cy="335" rx="12" ry="20" fill="#d69e78"/><ellipse cx="286" cy="335" rx="12" ry="20" fill="#d69e78"/>
+      <path d="M112 280 C130 190 200 180 290 260 C270 200 230 175 200 175 C150 175 115 210 112 280Z" fill="url(#hair)"/>
+      <path d="M150 292 q18 -9 36 0 M214 292 q18 -9 36 0" stroke="#3b2a22" stroke-width="5" fill="none" stroke-linecap="round"/>
+      <ellipse cx="168" cy="322" rx="13" ry="9" fill="#fff"/><ellipse cx="232" cy="322" rx="13" ry="9" fill="#fff"/>
+      <circle cx="168" cy="322" r="7" fill="#3a2a20"/><circle cx="232" cy="322" r="7" fill="#3a2a20"/>
+      <circle cx="170" cy="320" r="2" fill="#fff"/><circle cx="234" cy="320" r="2" fill="#fff"/>
+      <ellipse class="lid" cx="168" cy="322" rx="15" ry="11" fill="#d9a882"/><ellipse class="lid" cx="232" cy="322" rx="15" ry="11" fill="#d9a882"/>
+      <path d="M200 330 q-8 30 -2 38 q6 4 12 0" stroke="#b87c58" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <path id="mouth" d="M178 398 q22 12 44 0" stroke="#9c4a44" stroke-width="5" fill="none" stroke-linecap="round"/>
+      <ellipse id="mouthOpen" cx="200" cy="402" rx="16" ry="9" fill="#5a1f1f"/>
+    </g>
+  </svg>
+  <div class="shade top"></div><div class="shade bot"></div>
+</div>
+
+<header><b id="name">Emma</b><span id="clock">00:00</span></header>
+<div id="cap" aria-live="polite"></div>
+<footer>
+  <div id="hint">영어로 편하게 말해 보세요</div>
+  <div class="row">
+    <button id="done" type="button">다 말했어요</button>
+    <button id="end" type="button" aria-label="통화 끝내기"><svg viewBox="0 0 24 24" fill="#fff"><path d="M12 9c-2.6 0-5 .6-7.2 1.7-.5.3-.8.8-.8 1.3v2.6c0 .6.5 1 1 1 .2 0 .3 0 .5-.1l2.4-1c.4-.2.6-.6.6-1v-1.8c1.1-.3 2.3-.5 3.5-.5s2.4.2 3.5.5v1.8c0 .4.2.8.6 1l2.4 1c.2.1.3.1.5.1.6 0 1-.4 1-1V12c0-.5-.3-1-.8-1.3C17 9.6 14.6 9 12 9z"/></svg></button>
+  </div>
+</footer>
+
+<div id="intro">
+  <h1>Speaking Buddy</h1>
+  <p>영어로 말하고, 다 말하면 초록 버튼을 누르세요. 상대방이 짧게 반응해 줘요.</p>
+  <button id="start" type="button"><svg viewBox="0 0 24 24" fill="#fff"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1l-2.3 2.2z"/></svg>통화 시작</button>
+  <small id="mode"></small>
+</div>
+
+<script>
+{
+// ===== 설정: 영상이 준비되면 여기만 바꾸면 됩니다 =====
+const CONFIG = {
+  name: 'Emma',
+  listen: 'clips/listen.mp4',          // 듣는 모습 (반복 재생, 소리 없음)
+  // video가 있는 것만 영상으로 나와요 (clips 폴더: 말하는 부분만 잘라 배경음을 정리한 영상)
+  reactions: [
+    {video:'clips/react1.mp4', audio:'audio/react1.wav', text:'Oh really?'},
+    {video:'clips/react2.mp4', audio:'audio/react2.wav', text:'Interesting!'},
+    {video:'clips/react3.mp4', audio:'audio/react3.wav', text:'Go ahead.'},
+    {video:'clips/react4.mp4', audio:'audio/react6.wav', text:'Wow, tell me more.'},
+    {audio:'audio/react5.wav', text:'Uh-huh.'},
+    {audio:'audio/react4.wav', text:'I see.'},
+    {audio:'audio/react7.wav', text:'That makes sense.'},
+    {audio:'audio/react8.wav', text:'Ah, okay.'}
+  ]
+};
+let pool = CONFIG.reactions.map((_,i)=>i);
+
+const $ = id => document.getElementById(id);
+const body = document.body, vL = $('vListen'), vR = $('vReact');
+const btn = $('done'), cap = $('cap'), hint = $('hint');
+$('name').textContent = CONFIG.name;
+
+let useVideo = false, busy = false, t0 = 0, timer = 0, bag = [], last = -1, turns = 0, voice = null, wake = null;
+
+// 영상이 있는지 확인 (없으면 임시 그림 사용)
+function probe(src){
+  return new Promise(res=>{
+    const v = document.createElement('video');
+    v.muted = true; v.preload = 'metadata';
+    const done = ok => { v.removeAttribute('src'); res(ok); };
+    v.onloadedmetadata = () => done(true); v.onerror = () => done(false);
+    setTimeout(()=>done(false), 4000);
+    v.src = src;
+  });
+}
+let ready = probe(CONFIG.listen).then(ok=>{
+  useVideo = ok;
+  if(ok) pool = pool.filter(i=>CONFIG.reactions[i].video);
+  $('mode').textContent = ok ? '' : '지금은 임시 그림으로 동작해요. 소리를 켜 주세요';
+});
+
+// 같은 추임새가 연달아 나오지 않게 섞어서 꺼내기
+function peek(){
+  if(!bag.length){
+    bag = pool.slice().sort(()=>Math.random()-.5);
+    if(bag[bag.length-1]===last) bag.reverse();
+  }
+  return bag[bag.length-1];
+}
+function nextIdx(){ peek(); return last = bag.pop(); }
+
+function pickVoice(){
+  const vs = speechSynthesis.getVoices().filter(v=>/^en[-_]/i.test(v.lang));
+  voice = vs.find(v=>/samantha|google us|jenny|aria|zira/i.test(v.name)) || vs.find(v=>/en[-_]US/i.test(v.lang)) || vs[0] || null;
+}
+if('speechSynthesis' in window){ pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+
+function say(text){
+  return new Promise(res=>{
+    let fin = false; const end = () => { if(!fin){ fin = true; res(); } };
+    try{
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = 'en-US'; u.rate = .95; if(voice) u.voice = voice;
+      u.onend = end; u.onerror = end;
+      speechSynthesis.speak(u);
+    }catch(e){}
+    setTimeout(end, 600 + text.length * 90);   // 음성이 막혀도 멈추지 않게
+  });
+}
+
+function showCap(t){ cap.textContent = t; cap.classList.add('on'); }
+function hideCap(){ cap.classList.remove('on'); }
+
+// 다음 추임새 영상을 미리 불러와서 시작 지점에 맞춰 둠
+function preloadReact(i){
+  const r = CONFIG.reactions[i];
+  vR.onloadedmetadata = () => { vR.currentTime = r.start || 0; };
+  vR.src = r.video; vR.load();
+}
+const waitFor = (cond, ms) => new Promise(s=>{ const t = Date.now(); (function f(){ cond() || Date.now()-t > ms ? s() : requestAnimationFrame(f); })(); });
+
+// 소리 파일 재생: 휴대폰은 버튼을 누른 그 순간에 재생을 시작해야 소리를 허락함
+const aR = new Audio(); aR.preload = 'auto'; aR.setAttribute('playsinline','');
+function silentWav(){
+  const n = 800, b = new ArrayBuffer(44 + n*2), d = new DataView(b), w = (o,s)=>[...s].forEach((c,k)=>d.setUint8(o+k,c.charCodeAt(0)));
+  w(0,'RIFF'); d.setUint32(4,36+n*2,true); w(8,'WAVEfmt '); d.setUint32(16,16,true); d.setUint16(20,1,true); d.setUint16(22,1,true);
+  d.setUint32(24,8000,true); d.setUint32(28,16000,true); d.setUint16(32,2,true); d.setUint16(34,16,true); w(36,'data'); d.setUint32(40,n*2,true);
+  return URL.createObjectURL(new Blob([b],{type:'audio/wav'}));
+}
+function playAudio(r){
+  let p;
+  try{ aR.src = r.audio; aR.currentTime = 0; p = aR.play(); }catch(e){ p = Promise.reject(e); }
+  return p.then(()=>new Promise(s=>{ aR.onended = s; aR.onerror = s; setTimeout(s, 6000); }))
+          .catch(()=>say(r.text));                    // 소리 파일이 막히면 기계 음성으로
+}
+
+async function react(){
+  if(busy) return;
+  busy = true; btn.disabled = true; hint.textContent = '';
+  const i = nextIdx(), r = CONFIG.reactions[i];
+  body.classList.remove('listen');
+  showCap(r.text);
+  if(useVideo){
+    if(!vR.src.endsWith(r.video)) preloadReact(i);
+    else if(Math.abs(vR.currentTime - (r.start||0)) > .05) vR.currentTime = r.start || 0;
+    vR.muted = false;
+    const p = vR.play();                              // 버튼 누른 순간 바로 재생 (소리 허락)
+    try{
+      await p;
+      await waitFor(()=>vR.currentTime > (r.start||0) + .05, 1500);
+      vR.classList.add('on');                         // 영상이 실제로 움직이면 부드럽게 겹침
+      await waitFor(()=>vR.ended || vR.currentTime >= (r.end || vR.duration), 9000);
+    }catch(e){ await playAudio(r); }
+    vR.classList.remove('on');
+    await new Promise(s=>setTimeout(s, 260));         // 듣는 영상으로 부드럽게 돌아간 뒤 멈춤
+    vR.pause();
+  }else{
+    const playing = playAudio(r);                     // await 전에 바로 재생 시작
+    body.classList.add('talk');
+    await playing;
+    body.classList.remove('talk');
+  }
+  hideCap();
+  turns++;
+  hint.textContent = turns < 3 ? '계속 말해 보세요' : `${turns}번 말했어요`;
+  body.classList.add('listen');
+  if(useVideo) preloadReact(peek());
+  busy = false; btn.disabled = false;
+}
+
+function tick(){
+  const s = Math.floor((Date.now()-t0)/1000);
+  $('clock').textContent = String(Math.floor(s/60)).padStart(2,'0') + ':' + String(s%60).padStart(2,'0');
+}
+
+async function keepAwake(){
+  try{ wake = await navigator.wakeLock.request('screen'); }catch(e){}
+}
+document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='visible' && t0) keepAwake(); });
+
+$('start').addEventListener('click', async ()=>{
+  // 휴대폰은 누른 순간에만 소리를 켤 수 있어서 여기서 미리 깨워 둠
+  try{ aR.src = silentWav(); aR.play().catch(()=>{}); }catch(e){}
+  try{ const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); }catch(e){}
+  await ready;
+  if(useVideo){
+    vL.src = CONFIG.listen; vL.classList.remove('hidden'); vR.classList.remove('hidden'); $('face').classList.add('hidden');
+    try{ await vL.play(); }catch(e){}
+    vR.muted = true; preloadReact(peek());
+    try{ await vR.play(); vR.pause(); }catch(e){}
+    vR.muted = false;
+  }
+  $('intro').classList.add('hidden');
+  body.classList.add('listen');
+  t0 = Date.now(); tick(); timer = setInterval(tick, 1000);
+  keepAwake();
+});
+
+btn.addEventListener('click', react);
+
+$('end').addEventListener('click', ()=>{
+  clearInterval(timer);
+  try{ speechSynthesis.cancel(); }catch(e){}
+  vL.pause(); vR.pause();
+  try{ wake && wake.release(); }catch(e){}
+  const s = Math.floor((Date.now()-t0)/1000);
+  $('intro').querySelector('h1').textContent = '수고했어요!';
+  $('intro').querySelector('p').textContent = `${Math.floor(s/60)}분 ${s%60}초 동안 ${turns}번 말했어요.`;
+  $('start').lastChild.textContent = '다시 시작';
+  turns = 0; body.classList.remove('listen');
+  $('intro').classList.remove('hidden');
+});
+}
+</script>
+<script>
+// 앱 파일을 휴대폰에 저장해서 인터넷 없이도 열리게 함
+if ("serviceWorker" in navigator && location.protocol === "https:") {
+  addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+}
+</script>
+</body>
+</html>
