@@ -1,10 +1,10 @@
 // 앱 파일을 휴대폰에 저장해 두고, 인터넷이 없어도 열리게 해 주는 파일
 // 영상이나 화면을 바꾸면 VERSION 숫자를 올려 주세요 (그래야 휴대폰이 새 파일을 받아요)
-const VERSION = 'v3';
+const VERSION = 'v4';
 const CACHE = 'speaking-buddy-' + VERSION;
 const FILES = [
   './', 'index.html', 'manifest.webmanifest',
-  'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/icon-180.png',
+  'icons/bubble-192.png', 'icons/bubble-512.png', 'icons/bubble-maskable-512.png', 'icons/bubble-180.png',
   'clips/listen.mp4', 'clips/react1.mp4', 'clips/react2.mp4', 'clips/react3.mp4', 'clips/react4.mp4',
   'audio/react1.wav', 'audio/react2.wav', 'audio/react3.wav', 'audio/react4.wav',
   'audio/react5.wav', 'audio/react6.wav', 'audio/react7.wav', 'audio/react8.wav'
@@ -50,6 +50,20 @@ self.addEventListener('fetch', e => {
     const cache = await caches.open(CACHE);
     const url = new URL(req.url);
     const key = url.origin === location.origin ? url.pathname.endsWith('/') ? url.pathname + 'index.html' : url.pathname : req.url;
+
+    // 화면, 앱 설정, 아이콘, 이 파일은 인터넷에서 먼저 받고 (수정 사항이 바로 반영되게)
+    // 인터넷이 없을 때만 저장된 것을 씀
+    const fresh = url.origin === location.origin && (req.mode === 'navigate' || /\.(html|webmanifest|png|svg)$/.test(key));
+    if (fresh) {
+      try {
+        const net = await fetch(req, { cache: 'no-cache' });
+        if (net.ok) { cache.put(key, net.clone()); return net; }
+      } catch (err) {}
+      const saved = await cache.match(key, { ignoreSearch: true });
+      if (saved) return saved;
+      if (req.mode === 'navigate') return cache.match('index.html');
+    }
+
     let hit = await cache.match(key, { ignoreSearch: true }) || await cache.match(req, { ignoreSearch: true });
     if (hit) return req.headers.has('range') ? rangeResponse(req, hit) : hit;
     try {
