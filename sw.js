@@ -1,6 +1,6 @@
 // 앱 파일을 휴대폰에 저장해 두고, 인터넷이 없어도 열리게 해 주는 파일
 // 영상이나 화면을 바꾸면 VERSION 숫자를 올려 주세요 (그래야 휴대폰이 새 파일을 받아요)
-const VERSION = 'v1';
+const VERSION = 'v2';
 const CACHE = 'speaking-buddy-' + VERSION;
 const FILES = [
   './', 'index.html', 'manifest.webmanifest',
@@ -18,7 +18,8 @@ self.addEventListener('activate', e => {
   e.waitUntil(
     caches.keys()
       .then(keys => Promise.all(keys.filter(k => k.startsWith('speaking-buddy-') && k !== CACHE).map(k => caches.delete(k))))
-      .then(() => self.clients.claim())
+      // 처음 방문한 화면은 그대로 인터넷에서 받고, 다음 실행부터 저장된 파일 사용
+      // (재생 중간에 넘겨받으면 영상이 끊기는 문제가 있어서)
   );
 });
 
