@@ -7,3 +7,7 @@ API 없이 동작하는 영어 말하기 연습 웹앱. 영상통화처럼 상�
 - `audio/` 영상이 재생되지 않을 때 쓰는 예비 음성
 - `manifest.webmanifest`, `icons/` 휴대폰 홈 화면 앱 설정
 - `sw.js` 오프라인 실행용 (파일을 바꾸면 안의 VERSION을 올릴 것)
+
+작업 기록과 다음 할 일은 [WORKLOG.md](WORKLOG.md)를 보세요.
+
+웹앱 주소: https://modejuno-glitch.github.io/speaking-buddy/
