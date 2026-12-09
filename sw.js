@@ -1,11 +1,12 @@
 // 앱 파일을 휴대폰에 저장해 두고, 인터넷이 없어도 열리게 해 주는 파일
 // 영상이나 화면을 바꾸면 VERSION 숫자를 올려 주세요 (그래야 휴대폰이 새 파일을 받아요)
-const VERSION = 'v5';
+const VERSION = 'v6';
 const CACHE = 'speaking-buddy-' + VERSION;
 const FILES = [
   './', 'index.html', 'manifest.webmanifest',
   'icons/bubble-192.png', 'icons/bubble-512.png', 'icons/bubble-maskable-512.png', 'icons/bubble-180.png',
   'clips/listen.mp4', 'clips/react1.mp4', 'clips/react2.mp4', 'clips/react3.mp4', 'clips/react4.mp4',
+  'clips/react5.mp4', 'clips/react6.mp4', 'clips/react7.mp4',
   'audio/react1.wav', 'audio/react2.wav', 'audio/react3.wav', 'audio/react4.wav',
   'audio/react5.wav', 'audio/react6.wav', 'audio/react7.wav', 'audio/react8.wav'
 ];
